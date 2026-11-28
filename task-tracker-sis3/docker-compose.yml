@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: tracker
+      POSTGRES_PASSWORD: tracker_dev_only
+      POSTGRES_DB: tasktracker
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracker -d tasktracker"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - max_connections=120
+      - -c
+      - track_io_timing=on
+      - -c
+      - log_min_duration_statement=500
+  replica:
+    image: postgres:17
+    profiles: ["replica"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGDATA: /var/lib/postgresql/data
+      PGPASSWORD: replica_dev_only
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - replicadata:/var/lib/postgresql/data
+      - ./scripts/replica_entrypoint.sh:/opt/replica-entrypoint.sh:ro
+    entrypoint: ["bash", "/opt/replica-entrypoint.sh"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracker -d tasktracker"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  pgdata:
+  replicadata:

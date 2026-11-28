@@ -1,0 +1,17 @@
+sequenceDiagram
+ participant Client
+ participant API
+ participant Primary as PostgreSQL primary
+ participant Replica as PostgreSQL replica
+ Client->>API: Update task (user_id, id, version)
+ API->>Primary: UPDATE ... WHERE version = expected
+ Primary-->>API: New version, COMMIT
+ Primary-->>Replica: Stream WAL (asynchronous)
+ API-->>Client: 200 OK (committed on primary)
+ Client->>API: Read immediately
+ alt Read-your-writes needed
+  API->>Primary: SELECT
+ else Stale read acceptable
+  API->>Replica: SELECT (may lag)
+ end
+ API-->>Client: Task snapshot

@@ -1,0 +1,12 @@
+flowchart TD
+  A[GET /tasks?status=TODO&due_before=...] --> B[Resolve JWT principal = user_id]
+  B --> C[Acquire pooled JDBC connection]
+  C --> D{Dataset / tuning stage}
+  D -->|baseline| E[PK user_id,id narrows rows; sort due_at]
+  D -->|indexed| F[Composite B-tree user_id,status,due_at,id]
+  D -->|partitioned| G[Prune 15 of 16 partitions by user_id]
+  F --> H[Read next 25 tasks in index order]
+  G --> H
+  E --> I[Sort then limit]
+  H --> J[Return paginated task list]
+  I --> J

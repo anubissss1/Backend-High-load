@@ -1,0 +1,10 @@
+flowchart LR
+  C[Java Task API clients] --> G[gRPC / REST adapters SIS #2]
+  G --> S[Stateless task service]
+  S --> H[HikariCP connection pool]
+  H -->|writes + consistency-sensitive reads| P[(PostgreSQL primary)]
+  P -->|WAL streaming replication async| R[(Read replica)]
+  H -. eventual-consistency reads only .-> R
+  P --> B[(16 hash partitions by user_id)]
+  P --> I[(B-tree composite index)]
+  note[Replica is a production pattern, not auto-deployed by demo compose]
