@@ -1,0 +1,28 @@
+sequenceDiagram
+  participant C as Client
+  participant A as API
+  participant P as PostgreSQL
+  participant R as Redis
+  participant K as Kafka
+  participant W as Worker
+  C->>A: POST CreateTask + Idempotency-Key
+  A->>P: BEGIN, lock key, insert task + idem + outbox
+  P-->>A: COMMIT
+  A-->>C: 201 Created
+  Note over A,K: Publisher polls outbox independently
+  A->>K: Publish event (may repeat)
+  K-->>A: ack
+  A->>P: mark event published
+  K->>W: task event at-least-once
+  W->>P: INSERT processed_events ON CONFLICT DO NOTHING; notification
+  W->>K: commit offset after DB commit
+  C->>A: GET task
+  A->>R: GET cache key
+  alt cache hit
+    R-->>A: task
+  else miss or Redis failure
+    A->>P: SELECT task
+    P-->>A: task
+    A->>R: SETEX 10s (best effort)
+  end
+  A-->>C: task

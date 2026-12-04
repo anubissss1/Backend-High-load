@@ -1,0 +1,9 @@
+flowchart TD
+  Load[Load generator k6] --> Service[Kubernetes Service]
+  Service --> PodA[API pod A]
+  Service --> PodB[API pod B]
+  Metrics[metrics-server] --> Controller[HorizontalPodAutoscaler v2]
+  Controller -->|average CPU > 60%| More[Scale API deployment up to 8]
+  Controller -->|stabilization 120s| Less[Scale down to minimum 2]
+  More --> Service
+  Less --> Service

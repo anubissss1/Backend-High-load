@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: task-api, namespace: task-tracker}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: task-api}}
+  template:
+    metadata: {labels: {app: task-api}}
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: task-api
+          image: task-tracker-sis4:local
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8080}, {name: grpc, containerPort: 9090}]
+          envFrom:
+            - configMapRef: {name: task-config}
+            - secretRef: {name: task-db}
+          env: [{name: APP_ROLE, value: api}]
+          readinessProbe:
+            httpGet: {path: /health/ready, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health/live, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {cpu: '1', memory: 768Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: task-api, namespace: task-tracker}
+spec:
+  selector: {app: task-api}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+    - {name: grpc, port: 9090, targetPort: grpc}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: task-worker, namespace: task-tracker}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: task-worker}}
+  template:
+    metadata: {labels: {app: task-worker}}
+    spec:
+      containers:
+        - name: task-worker
+          image: task-tracker-sis4:local
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: {name: task-config}
+            - secretRef: {name: task-db}
+          env: [{name: APP_ROLE, value: worker}]
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 768Mi}

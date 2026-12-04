@@ -1,0 +1,12 @@
+flowchart LR
+  Client[Client REST/JSON or gRPC] --> LB[Kubernetes Service]
+  LB --> API[Java API replicas HPA 2..8]
+  API --> Cache[(Redis cache-aside)]
+  API --> DB[(PostgreSQL primary)]
+  API --> Outbox[(Transactional outbox table)]
+  Outbox --> Publisher[Outbox publisher in API replicas]
+  Publisher --> Kafka[(Kafka task-events)]
+  Kafka --> Worker[TaskEventWorker consumer group]
+  Worker --> DB
+  CPU[metrics-server CPU metrics] --> HPA[HPA 60% CPU target]
+  HPA --> API
